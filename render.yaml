@@ -1,0 +1,49 @@
+# Blueprint de Render: crea la web (Docker) y la base PostgreSQL de una vez.
+# En Render: New > Blueprint > elegir este repositorio.
+services:
+  - type: web
+    name: micel
+    runtime: docker
+    dockerfilePath: ./Dockerfile.render
+    plan: free            # cámbialo a "starter" para que no se duerma
+    region: virginia
+    branch: main
+    healthCheckPath: /up
+    envVars:
+      - key: APP_NAME
+        value: MiCel
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: APP_KEY
+        sync: false        # Render te la pide: pega la de «php artisan key:generate --show»
+      - key: APP_URL
+        sync: false        # la dirección que te da Render, ej. https://micel.onrender.com
+      - key: DB_CONNECTION
+        value: pgsql
+      - key: DB_URL
+        fromDatabase:
+          name: micel-db
+          property: connectionString
+      - key: SESSION_DRIVER
+        value: database
+      - key: CACHE_STORE
+        value: database
+      - key: QUEUE_CONNECTION
+        value: sync
+      - key: LOG_CHANNEL
+        value: stderr
+      - key: MICEL_CHAT_API_KEY
+        sync: false        # tu clave de Gemini
+      - key: MICEL_CHAT_REASONING
+        value: low
+      - key: FCM_PROJECT_ID
+        sync: false        # el id del proyecto de Firebase
+
+databases:
+  - name: micel-db
+    plan: free             # vence a los 30 días; para uso real elige un plan pagado
+    region: virginia
+    databaseName: micel
+    user: micel

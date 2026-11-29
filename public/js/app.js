@@ -1346,6 +1346,70 @@ function validarMonto(valor, etiqueta, permitirCero) {
   }
   return true;
 }
+
+/**
+ * Lee un campo numérico que no puede ser negativo (precio, stock, montos).
+ * Devuelve el número, o null si no es válido (ya mostró el aviso y puso el foco en el campo).
+ * Un negativo se rechaza siempre; antes se convertía en 0 o se mandaba tal cual al servidor.
+ */
+function leerNoNegativo(id, etiqueta, { entero = false, siVacio = null, minimo = 0 } = {}) {
+  const el = document.getElementById(id);
+  const raw = String(el?.value ?? '').trim().replace(',', '.');
+  const marcar = (msg) => {
+    showToast(msg, 'error');
+    if (el) { el.focus(); el.select?.(); }
+    return null;
+  };
+  // en un <input type="number"> un texto inválido llega vacío: se revisa con validity
+  if (el?.validity?.badInput) return marcar(etiqueta + ': ingresa un número válido');
+  if (raw === '') {
+    if (siVacio !== null) return siVacio;
+    return marcar(etiqueta + ' es obligatorio');
+  }
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return marcar(etiqueta + ': ingresa un número válido');
+  if (n < 0) return marcar(etiqueta + ': no puede ser negativo');
+  if (entero && !Number.isInteger(n)) return marcar(etiqueta + ': debe ser un número entero');
+  if (n < minimo) return marcar(etiqueta + ': debe ser al menos ' + minimo);
+  return n;
+}
+
+/**
+ * Si el precio o el stock van a quedar en 0, pide confirmación en una ventana.
+ * avisos: frases como «el precio quedará en Bs 0». Sin avisos, sigue sin preguntar.
+ */
+async function confirmarCeros(avisos, nombre) {
+  if (!avisos.length) return true;
+  const titulo = avisos.length > 1 ? '¿Guardar precio y stock en 0?' : '¿Guardar en 0?';
+  const mensaje = (nombre ? '«' + nombre + '»: ' : '') + 'revisa que sea correcto antes de guardar.';
+  if (typeof confirmarAccion === 'function') {
+    return confirmarAccion({ titulo, mensaje, detalles: avisos.map((a) => a.charAt(0).toUpperCase() + a.slice(1) + '.'),
+      aceptar: 'Sí, guardar en 0', cancelar: 'Revisar' });
+  }
+  return confirm(titulo + '\n\n' + avisos.join('\n'));
+}
+
+/** Servicios que pueden ser gratis por promoción: una orden en Bs 0 no pide confirmación. */
+const RE_SERVICIO_REVISION = /revisi[oó]n|diagn[oó]stico/i;
+
+/**
+ * Una orden en Bs 0 que NO es revisión casi siempre es un olvido: se pide confirmación.
+ * Devuelve true si se puede guardar.
+ */
+async function confirmarOrdenSinCosto(servicio, cliente) {
+  if (RE_SERVICIO_REVISION.test(servicio || '')) return true;
+  const titulo = '¿Orden sin costo?';
+  const mensaje = (cliente ? '«' + cliente + '» · ' : '') + (servicio || 'Servicio') + ': el monto quedará en Bs 0.';
+  const detalles = [
+    'Si todavía no sabes el precio, puedes ponerlo después al editar la orden.',
+    'Si es una revisión gratuita, elige el servicio «Revisión / diagnóstico» y no se volverá a preguntar.',
+  ];
+  if (typeof confirmarAccion === 'function') {
+    return confirmarAccion({ titulo, mensaje, detalles, aceptar: 'Sí, guardar en Bs 0', cancelar: 'Revisar' });
+  }
+  return confirm(titulo + '\n\n' + mensaje);
+}
+
 function statusBadge(s) {
   const m = {
     Listo: 'badge-green',
@@ -1874,8 +1938,12 @@ async function guardarEdicionOrden() {
   if (!validarNombre(clientEdit, 'Cliente')) return;
   const phoneEdit = document.getElementById('edit-order-phone').value.trim();
   if (!validarTelefono(phoneEdit, false, { inputId: 'edit-order-phone' })) return;
-  const montoEdit = document.getElementById('edit-order-monto').value;
-  if (montoEdit !== '' && !validarMonto(montoEdit, 'Monto', true)) return;
+  const montoEdit = leerNoNegativo('edit-order-monto', 'Monto', { siVacio: 0 });
+  if (montoEdit === null) return;
+  const servicioEdit = document.getElementById('edit-order-service').value.trim();
+  const ordenAntes = ordersData.find((x) => String(x.id) === String(id));
+  // solo se pregunta si el monto PASA a 0 (si ya estaba en 0, editar otra cosa no molesta)
+  if (montoEdit === 0 && Number(ordenAntes?.monto) !== 0 && !(await confirmarOrdenSinCosto(servicioEdit, clientEdit))) return;
   const statusVal = document.getElementById('edit-order-status').value;
   try {
     await OrdersAPI.update(id, {
@@ -1883,8 +1951,8 @@ async function guardarEdicionOrden() {
       phone: telefonoParaGuardar('edit-order-phone') || limpiarTelefono(phoneEdit) || null,
       imei: (document.getElementById('edit-order-imei')?.value || '').trim() || null,
       device: document.getElementById('edit-order-device').value.trim(),
-      service: document.getElementById('edit-order-service').value.trim(),
-      monto: parseFloat(document.getElementById('edit-order-monto').value) || 0,
+      service: servicioEdit,
+      monto: montoEdit,
       obs: document.getElementById('edit-order-obs').value.trim(),
       status: mapStatusToApi(statusVal),
       tecnico_id: document.getElementById('edit-order-tech').value || null,
@@ -1932,8 +2000,6 @@ async function guardarOrden() {
   const imei = (document.getElementById('modal-imei')?.value || '').trim();
   const device = document.getElementById('modal-device').value.trim();
   const service = document.getElementById('modal-service').value;
-  const montoRaw = document.getElementById('modal-monto').value;
-  const monto = parseFloat(montoRaw) || 0;
   const obs = document.getElementById('modal-obs').value.trim();
   const sucursal_id = document.getElementById('modal-branch').value || null;
   const tecnico_id = document.getElementById('modal-tech').value || null;
@@ -1942,7 +2008,9 @@ async function guardarOrden() {
   if (!validarTelefono(phone, false, { inputId: 'modal-phone' })) return;
   if (!device) { showToast('Equipo es obligatorio', 'error'); return; }
   if (!service) { showToast('Servicio es obligatorio', 'error'); return; }
-  if (montoRaw !== '' && !validarMonto(montoRaw, 'Monto estimado', true)) return;
+  const monto = leerNoNegativo('modal-monto', 'Monto estimado', { siVacio: 0 });
+  if (monto === null) return;
+  if (monto === 0 && !(await confirmarOrdenSinCosto(service, client))) return;
 
   const btn = document.querySelector('#modal-orden .btn-primary, [onclick="guardarOrden()"]');
   _guardandoOrden = true;
@@ -1952,22 +2020,38 @@ async function guardarOrden() {
     btn.textContent = 'Guardando…';
   }
 
+  const datosOrden = {
+    client,
+    phone: (() => { const p = telefonoParaGuardar('modal-phone') || limpiarTelefono(phone); return p.length >= 10 ? p : (p.length >= 7 ? p : null); })(),
+    device,
+    imei: imei || null,
+    service,
+    sucursal_id,
+    tecnico_id: currentUser.rol === 'Técnico' ? currentUser.id : tecnico_id,
+    monto,
+    obs,
+  };
+
   try {
-    await OrdersAPI.create({
-      client,
-      phone: (() => { const p = telefonoParaGuardar('modal-phone') || limpiarTelefono(phone); return p.length >= 10 ? p : (p.length >= 7 ? p : null); })(),
-      device,
-      imei: imei || null,
-      service,
-      sucursal_id,
-      tecnico_id: currentUser.rol === 'Técnico' ? currentUser.id : tecnico_id,
-      monto,
-      obs,
-    });
+    let creada;
+    try {
+      creada = await OrdersAPI.create(datosOrden);
+    } catch (e) {
+      // El teléfono ya es de otro cliente: que el personal decida si es la misma persona
+      if (e.status !== 409 || !e.data?.conflicto_cliente) throw e;
+      const decision = await preguntarClienteDuplicado(e.data.conflicto_cliente, client);
+      if (!decision) return;
+      creada = await OrdersAPI.create({
+        ...datosOrden,
+        cliente_decision: decision,
+        cliente_id: decision === 'existente' ? e.data.conflicto_cliente.id : null,
+      });
+    }
     closeModal();
     await loadOrders();
     await loadClientes();
     showToast('✓ Orden creada correctamente');
+    if (creada?.aviso) showToast(creada.aviso, 'warn');
   } catch (e) {
     showToast(e.message || 'Error al crear orden', 'error');
   } finally {
@@ -1977,6 +2061,23 @@ async function guardarOrden() {
       btn.textContent = btn.dataset._oldText || 'Guardar orden';
     }
   }
+}
+
+/** Devuelve 'existente', 'nuevo' o null (si se cancela). */
+async function preguntarClienteDuplicado(existente, nombreNuevo) {
+  const r = await confirmarAccion({
+    titulo: '¿Es la misma persona?',
+    mensaje: `Este teléfono ya está registrado a nombre de «${existente.name}» (${existente.code}).`,
+    detalles: [
+      `Si «${nombreNuevo}» es la misma persona, la orden se guarda en su ficha.`,
+      'Si es otra persona (por ejemplo, un familiar con el mismo número), se crea un cliente nuevo y luego puedes darle su cuenta en la app.',
+    ],
+    aceptar: `Sí, es ${existente.name}`,
+    alternativa: 'No, crear cliente nuevo',
+    cancelar: 'Cancelar',
+  });
+  if (r === 'alternativa') return 'nuevo';
+  return r ? 'existente' : null;
 }
 
 async function verReciboOrden(id) {
@@ -2435,12 +2536,14 @@ async function guardarEdicionRecibo() {
   try {
 
   const id = parseInt(document.getElementById('edit-rec-num').value, 10);
+  const montoEditado = leerNoNegativo('edit-rec-monto', 'Monto', { siVacio: 0 });
+  if (montoEditado === null) return;
   const payload = {
     cliente: document.getElementById('edit-rec-cliente').value.trim(),
     telefono: document.getElementById('edit-rec-telefono').value.trim(),
     equipo: document.getElementById('edit-rec-equipo').value.trim(),
     servicio: document.getElementById('edit-rec-servicio').value.trim(),
-    monto: parseFloat(document.getElementById('edit-rec-monto').value) || 0,
+    monto: montoEditado,
     pago: document.getElementById('edit-rec-pago').value,
     sucursal_id: document.getElementById('edit-rec-sucursal').value || null,
     obs: document.getElementById('edit-rec-obs').value.trim(),
@@ -2537,22 +2640,31 @@ async function guardarEdicionRepuesto() {
   const id = document.getElementById('edit-rep-id')?.value;
   const name = document.getElementById('edit-rep-name')?.value.trim() || '';
   const cat = document.getElementById('edit-rep-cat')?.value.trim() || '';
-  const precio = document.getElementById('edit-rep-precio')?.value || '0';
-  const qty = document.getElementById('edit-rep-qty')?.value || '0';
-  const min = document.getElementById('edit-rep-min')?.value || '1';
   const foto = document.getElementById('edit-rep-foto')?.files?.[0];
   const fotoUrl = document.getElementById('edit-rep-foto-url')?.value || '';
   const autoFoto = document.getElementById('edit-rep-auto-foto')?.checked;
   if (!id || !name) { showToast('Nombre es obligatorio', 'error'); return; }
+  const precio = leerNoNegativo('edit-rep-precio', 'Precio', { siVacio: 0 });
+  if (precio === null) return;
+  const qty = leerNoNegativo('edit-rep-qty', 'Stock', { entero: true, siVacio: 0 });
+  if (qty === null) return;
+  const min = leerNoNegativo('edit-rep-min', 'Stock mínimo', { entero: true, siVacio: 1, minimo: 1 });
+  if (min === null) return;
+  // solo se pregunta si el 0 es nuevo (si ya estaba en 0, editar el nombre no molesta)
+  const antes = stockData.find((x) => String(x.dbId) === String(id));
+  const ceros = [];
+  if (precio === 0 && Number(antes?.precio) !== 0) ceros.push('el precio quedará en Bs 0');
+  if (qty === 0 && Number(antes?.qty) !== 0) ceros.push('el stock quedará en 0 unidades');
+  if (!(await confirmarCeros(ceros, name))) return;
   const btn = document.querySelector('[onclick="guardarEdicionRepuesto()"]');
   if (btn) { btn.disabled = true; btn.textContent = 'Guardando…'; }
   try {
     const fd = new FormData();
     fd.append('name', name);
     fd.append('categoria', cat);
-    fd.append('precio', precio);
-    fd.append('qty', qty);
-    fd.append('min', min);
+    fd.append('precio', String(precio));
+    fd.append('qty', String(qty));
+    fd.append('min', String(min));
     if (foto) fd.append('foto', foto);
     else if (fotoUrl) fd.append('foto_url', fotoUrl);
     else if (autoFoto) fd.append('auto_foto', '1');
@@ -2605,18 +2717,30 @@ async function guardarAjusteStock() {
 
   const id = document.getElementById('adj-id').value;
   const operacion = document.getElementById('adj-operacion').value;
-  const cantidad = parseInt(document.getElementById('adj-cantidad').value, 10);
-  const min = parseInt(document.getElementById('adj-min').value, 10) || 1;
-  const precio = parseFloat(document.getElementById('adj-precio').value) || 0;
-
-  if (isNaN(cantidad) || cantidad < 0 || !Number.isInteger(cantidad)) {
-    showToast('Cantidad: número entero ≥ 0', 'error');
-    return;
-  }
+  // Todo se valida ANTES de enviar: antes se guardaba la cantidad y, si el precio
+  // era inválido, el cambio quedaba a medias.
+  const cantidad = leerNoNegativo('adj-cantidad', 'Cantidad', { entero: true });
+  if (cantidad === null) return;
+  const min = leerNoNegativo('adj-min', 'Stock mínimo', { entero: true, siVacio: 1, minimo: 1 });
+  if (min === null) return;
+  const precio = leerNoNegativo('adj-precio', 'Precio', { siVacio: 0 });
+  if (precio === null) return;
   if (operacion !== 'set' && cantidad === 0) {
     showToast('Para sumar/restar la cantidad debe ser mayor a 0', 'error');
     return;
   }
+
+  const item = stockData.find((x) => String(x.dbId) === String(id));
+  const actual = Number(item?.qty ?? document.getElementById('adj-qty')?.value ?? 0);
+  if (operacion === 'sub' && cantidad > actual) {
+    showToast('Solo hay ' + actual + ' unidad(es): no puedes restar ' + cantidad + '.', 'error');
+    return;
+  }
+  const resultado = operacion === 'set' ? cantidad : operacion === 'add' ? actual + cantidad : actual - cantidad;
+  const ceros = [];
+  if (resultado === 0 && actual !== 0) ceros.push('el stock quedará en 0 unidades');
+  if (precio === 0 && Number(item?.precio) !== 0) ceros.push('el precio quedará en Bs 0');
+  if (!(await confirmarCeros(ceros, item?.name))) return;
 
   try {
     // El ajuste de cantidad y la edición de min/precio son dos endpoints
@@ -2649,22 +2773,29 @@ async function guardarRepuesto() {
   if (!esAdminOSuper()) { showToast('Solo Admin / Super Admin pueden modificar el stock', 'error'); return; }
   const name = document.getElementById('new-rep-name')?.value.trim() || '';
   const cat = document.getElementById('new-rep-cat')?.value || 'General';
-  const precio = document.getElementById('new-rep-precio')?.value || '0';
-  const qty = document.getElementById('new-rep-qty')?.value || '0';
-  const min = document.getElementById('new-rep-min')?.value || '5';
   const foto = document.getElementById('new-rep-foto')?.files?.[0];
   const fotoUrl = document.getElementById('new-rep-foto-url')?.value || '';
   const autoFoto = document.getElementById('new-rep-auto-foto')?.checked;
   if (!name) { showToast('Nombre del repuesto es obligatorio', 'error'); return; }
+  const precio = leerNoNegativo('new-rep-precio', 'Precio', { siVacio: 0 });
+  if (precio === null) return;
+  const qty = leerNoNegativo('new-rep-qty', 'Stock', { entero: true, siVacio: 0 });
+  if (qty === null) return;
+  const min = leerNoNegativo('new-rep-min', 'Stock mínimo', { entero: true, siVacio: 5, minimo: 1 });
+  if (min === null) return;
+  const ceros = [];
+  if (precio === 0) ceros.push('el precio quedará en Bs 0');
+  if (qty === 0) ceros.push('el stock quedará en 0 unidades');
+  if (!(await confirmarCeros(ceros, name))) return;
   const btn = document.querySelector('[onclick="guardarRepuesto()"]');
   if (btn) { btn.disabled = true; btn.textContent = 'Guardando…'; }
   try {
     const fd = new FormData();
     fd.append('name', name);
     fd.append('categoria', cat);
-    fd.append('precio', precio);
-    fd.append('qty', qty);
-    fd.append('min', min);
+    fd.append('precio', String(precio));
+    fd.append('qty', String(qty));
+    fd.append('min', String(min));
     if (foto) fd.append('foto', foto);
     else if (fotoUrl) fd.append('foto_url', fotoUrl);
     else if (autoFoto) fd.append('auto_foto', '1');
@@ -3135,7 +3266,8 @@ async function generarRecibo() {
   if (!validarTelefono(telefono, false)) return;
   const equipo = document.getElementById('recibo-equipo').value.trim();
   const servicio = document.getElementById('recibo-servicio').value.trim();
-  const monto = parseFloat(document.getElementById('recibo-monto').value) || 0;
+  const monto = leerNoNegativo('recibo-monto', 'Monto', { siVacio: 0 });
+  if (monto === null) return;
   const pago = document.getElementById('recibo-pago').value;
   const tecnico_id = document.getElementById('recibo-tech').value || null;
   const sucursal_id = document.getElementById('recibo-sucursal').value || null;
