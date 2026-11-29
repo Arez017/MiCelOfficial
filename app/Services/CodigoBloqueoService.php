@@ -34,6 +34,8 @@ class CodigoBloqueoService
 
     public const MAX_SECUENCIA = 9999;
 
+    public const ERROR_CLAVE_ILEGIBLE = 'La clave de este equipo no se puede leer: se guardó con otra APP_KEY. Pide el celular al cliente, abre CuotaLock y vuelve a usar «Cargar clave» con la clave de 16 caracteres que muestra la app.';
+
     public const ERROR_SIN_CLAVE = 'Este equipo no tiene clave de vinculación. Pide al cliente el celular, abre CuotaLock y usa «Cargar clave» con la clave de 16 caracteres que muestra la app.';
 
     private const BASE32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -134,7 +136,11 @@ class CodigoBloqueoService
         return DB::transaction(function () use ($dispositivo, $tipo, $dias, $venceEn, $userId, $cuotaId) {
             $d = Dispositivo::query()->lockForUpdate()->findOrFail($dispositivo->id);
 
-            if (blank($d->clave)) {
+            if ($d->claveIlegible()) {
+                throw new RuntimeException(self::ERROR_CLAVE_ILEGIBLE);
+            }
+            $clave = $d->claveLegible();
+            if ($clave === null) {
                 throw new RuntimeException(self::ERROR_SIN_CLAVE);
             }
             if ($d->secuencia >= self::MAX_SECUENCIA) {
@@ -142,7 +148,7 @@ class CodigoBloqueoService
             }
 
             $secuencia = $d->secuencia + 1;
-            $codigo = self::generar($d->clave, $d->device_id, $dias, $secuencia);
+            $codigo = self::generar($clave, $d->device_id, $dias, $secuencia);
 
             $d->secuencia = $secuencia;
             if ($venceEn !== null) {

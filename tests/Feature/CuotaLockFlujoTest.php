@@ -5,6 +5,7 @@ use App\Models\Dispositivo;
 use App\Models\User;
 use App\Services\CodigoBloqueoService;
 use Carbon\Carbon;
+use Illuminate\Encryption\Encrypter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
@@ -157,4 +158,25 @@ it('al pagar una cuota entrega el código para la siguiente', function () {
     $dias = CodigoBloqueoService::diasDesdeEpoch(venceSegunCuota(2));
     expect($r->json('bloqueo.codigo'))->toBe(CodigoBloqueoService::generar(CLAVE_EQUIPO, 'A1B2C3D4', $dias, 1))
         ->and($r->json('bloqueo.error'))->toBeNull();
+});
+
+it('si la clave se guardó con otra APP_KEY, la lista sigue cargando y pide volver a cargarla', function () {
+    loginAdmin();
+    $d = crearEquipoACredito();
+    // Como tras importar la base a otro servidor: la clave quedó cifrada con otra APP_KEY
+    $otraLlave = new Encrypter(random_bytes(32), 'AES-256-CBC');
+    DB::table('dispositivos')->where('id', $d->id)
+        ->update(['clave' => $otraLlave->encrypt(CLAVE_EQUIPO, false)]);
+
+    $this->getJson('/api/dispositivos')->assertOk()
+        ->assertJsonPath('0.tiene_clave', false)
+        ->assertJsonPath('0.clave_ilegible', true);
+
+    $this->postJson("/api/dispositivos/{$d->id}/codigo")->assertStatus(422)
+        ->assertJsonPath('message', CodigoBloqueoService::ERROR_CLAVE_ILEGIBLE);
+
+    // Al volver a cargar la clave desde el celular, todo vuelve a funcionar
+    $this->putJson("/api/dispositivos/{$d->id}/clave", ['clave' => CLAVE_EQUIPO])->assertOk()
+        ->assertJsonPath('dispositivo.tiene_clave', true);
+    $this->postJson("/api/dispositivos/{$d->id}/codigo")->assertOk();
 });
