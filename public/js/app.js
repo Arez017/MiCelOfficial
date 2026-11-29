@@ -4902,6 +4902,11 @@ async function abrirPerfilApp() { return abrirPerfil.apply(this, arguments); }
 window.cambiarFotoPerfilApp = cambiarFotoPerfil;
 async function cambiarFotoPerfilApp(event) { return cambiarFotoPerfil(event); }
 
+// extensions.js (se carga después) trae versiones viejas de estas dos funciones que
+// solo miran la foto guardada en el navegador: se guardan las reales para restaurarlas.
+window.updateSidebarAvatarApp = updateSidebarAvatar;
+window.renderUsersEnhancedApp = renderUsersEnhanced;
+
 // Preview fotos stock
 document.addEventListener('change', (e) => {
   if (e.target && e.target.id === 'new-rep-foto') {
