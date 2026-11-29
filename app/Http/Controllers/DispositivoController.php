@@ -158,7 +158,11 @@ class DispositivoController extends Controller
         );
 
         $nueva = CodigoBloqueoService::normalizarClave($data['clave']);
-        if ($dispositivo->clave !== $nueva) {
+        if ($dispositivo->claveIlegible()) {
+            // La clave vieja no se puede descifrar (ni comparar al guardar): se descarta
+            $dispositivo->setRawAttributes(array_merge($dispositivo->getAttributes(), ['clave' => null]), true);
+        }
+        if ($dispositivo->claveLegible() !== $nueva) {
             $dispositivo->update(['clave' => $nueva, 'secuencia' => 0]);
         }
 
@@ -235,7 +239,8 @@ class DispositivoController extends Controller
             'id' => $d->id,
             'celular_venta_id' => $d->celular_venta_id,
             'device_id' => $d->device_id,
-            'tiene_clave' => filled($d->clave),
+            'tiene_clave' => $d->claveLegible() !== null,
+            'clave_ilegible' => $d->claveIlegible(),
             'emisiones' => (int) $d->secuencia,
             'estado' => $estado,
             'vence_en' => $d->vence_en?->toDateString(),
