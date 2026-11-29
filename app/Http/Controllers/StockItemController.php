@@ -4,10 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\StockItem;
 use App\Support\CodigoCorrelativo;
+use App\Support\FotosPublicas;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 class StockItemController extends Controller
@@ -73,7 +73,7 @@ class StockItemController extends Controller
         $data['precio'] = $data['precio'] ?? 0;
 
         if ($request->hasFile('foto')) {
-            $data['foto_path'] = $request->file('foto')->store('stock', 'public');
+            $data['foto_path'] = FotosPublicas::guardar($request->file('foto'), 'stock');
         } elseif (! empty($data['foto_url'])) {
             $data['foto_path'] = $data['foto_url']; // URL externa libre
         } elseif ($request->boolean('auto_foto')) {
@@ -105,10 +105,8 @@ class StockItemController extends Controller
         ], self::MENSAJES);
 
         if ($request->hasFile('foto')) {
-            if ($stock->foto_path && ! str_starts_with((string) $stock->foto_path, 'http')) {
-                Storage::disk('public')->delete($stock->foto_path);
-            }
-            $data['foto_path'] = $request->file('foto')->store('stock', 'public');
+            FotosPublicas::borrar($stock->foto_path);
+            $data['foto_path'] = FotosPublicas::guardar($request->file('foto'), 'stock');
         } elseif ($request->filled('foto_url')) {
             $data['foto_path'] = $request->input('foto_url');
         } elseif ($request->boolean('auto_foto')) {
@@ -191,9 +189,7 @@ class StockItemController extends Controller
     public function destroy(Request $request, StockItem $stock)
     {
         $this->assertEsAdmin($request);
-        if ($stock->foto_path && ! str_starts_with((string) $stock->foto_path, 'http')) {
-            Storage::disk('public')->delete($stock->foto_path);
-        }
+        FotosPublicas::borrar($stock->foto_path);
         $stock->delete();
 
         return response()->json(['ok' => true]);
