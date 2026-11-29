@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\StockItem;
+use App\Support\CodigoCorrelativo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -297,8 +298,6 @@ class StockItemController extends Controller
 
     private function siguienteCodigo(): string
     {
-        $ultimo = StockItem::orderByDesc('id')->value('id') ?? 0;
-
-        return 'REP-'.str_pad((string) ($ultimo + 1), 3, '0', STR_PAD_LEFT);
+        return CodigoCorrelativo::siguiente(StockItem::class, 'code', 'REP-', 3);
     }
 }

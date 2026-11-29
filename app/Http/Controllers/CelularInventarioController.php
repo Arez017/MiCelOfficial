@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\CelularInventario;
+use App\Support\CodigoCorrelativo;
 use Illuminate\Http\Request;
 
 class CelularInventarioController extends Controller
@@ -57,7 +58,6 @@ class CelularInventarioController extends Controller
 
     private function siguienteCodigo(): string
     {
-        $ultimo = CelularInventario::orderByDesc('id')->value('id') ?? 0;
-        return 'CELINV-' . str_pad((string) ($ultimo + 1), 3, '0', STR_PAD_LEFT);
+        return CodigoCorrelativo::siguiente(CelularInventario::class, 'codigo', 'CELINV-', 3);
     }
 }

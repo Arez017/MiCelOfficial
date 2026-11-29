@@ -7,6 +7,7 @@ use App\Models\ServiceOrder;
 use App\Models\User;
 use App\Services\ClienteFidelidadService;
 use App\Support\ClientePhone;
+use App\Support\CodigoCorrelativo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -397,8 +398,6 @@ class ServiceOrderController extends Controller
 
     private function siguienteCodigo(): string
     {
-        $ultimo = ServiceOrder::orderByDesc('id')->value('id') ?? 40;
-
-        return '#OS-'.str_pad((string) ($ultimo + 1), 4, '0', STR_PAD_LEFT);
+        return CodigoCorrelativo::siguiente(ServiceOrder::class, 'code', '#OS-', 4, piso: 40);
     }
 }
