@@ -773,6 +773,7 @@ select#ha-tech {
   width: 100%;
   background-color: #f4f4f5 !important;   /* fondo claro */
   color: #18181b !important;              /* texto oscuro */
+  -webkit-text-fill-color: #18181b !important; /* el modo oscuro lo ponía blanco: no se leía */
   border: 1px solid #a1a1aa !important;
   cursor: pointer;
   -webkit-appearance: none;
@@ -795,6 +796,7 @@ select#venta-tech option,
 select#recibo-tech option {
   background: #ffffff !important;
   color: #18181b !important;
+  -webkit-text-fill-color: #18181b !important;
   font-weight: 500;
   padding: 10px;
 }
