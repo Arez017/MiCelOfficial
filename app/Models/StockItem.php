@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\FotosPublicas;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -33,12 +34,8 @@ class StockItem extends Model
         if (! $this->foto_path) {
             return null;
         }
-        if (str_starts_with((string) $this->foto_path, 'http://')
-            || str_starts_with((string) $this->foto_path, 'https://')) {
-            return $this->foto_path;
-        }
 
-        return asset('storage/'.$this->foto_path);
+        return FotosPublicas::url($this->foto_path);
     }
 
     public function getSinStockAttribute(): bool

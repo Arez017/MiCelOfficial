@@ -3896,7 +3896,7 @@ function normalizeHistorial(h) {
   function toUrl(p) {
     if (!p) return null;
     if (String(p).startsWith('http') || String(p).startsWith('data:')) return p;
-    return base + '/storage/' + p;
+    return base + '/fotos/' + p;
   }
   let fotosUrl = Array.isArray(h.fotos_url) ? h.fotos_url.filter(Boolean) : [];
   if (!fotosUrl.length && Array.isArray(h.fotos)) {
@@ -4417,7 +4417,7 @@ function fotoUrlUsuario(u) {
     if (String(u.foto_path).startsWith('http')) return u.foto_path;
     if (String(u.foto_path).startsWith('data:')) return u.foto_path;
     const base = (typeof API_BASE !== 'undefined' ? API_BASE : '').replace(/\/api$/, '');
-    return base + '/storage/' + u.foto_path;
+    return base + '/fotos/' + u.foto_path;
   }
   return null;
 }
