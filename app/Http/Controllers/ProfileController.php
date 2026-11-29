@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\FotosPublicas;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -78,11 +78,9 @@ class ProfileController extends Controller
 
         $user = $request->user();
 
-        if ($user->foto_path && Storage::disk('public')->exists($user->foto_path)) {
-            Storage::disk('public')->delete($user->foto_path);
-        }
+        FotosPublicas::borrar($user->foto_path);
 
-        $path = $file->store('perfiles', 'public');
+        $path = FotosPublicas::guardar($file, 'perfiles');
         $user->update(['foto_path' => $path]);
 
         return response()->json($this->formatUser($user->fresh()));
@@ -102,7 +100,7 @@ class ProfileController extends Controller
             'active' => $user->active,
             'telefono' => $user->telefono,
             'foto_path' => $user->foto_path,
-            'foto_url' => $user->foto_path ? asset('storage/'.$user->foto_path) : null,
+            'foto_url' => FotosPublicas::url($user->foto_path),
         ];
     }
 }
