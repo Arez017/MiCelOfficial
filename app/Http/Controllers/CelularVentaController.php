@@ -9,6 +9,7 @@ use App\Models\PlanPago;
 use App\Models\User;
 use App\Services\ClienteFidelidadService;
 use App\Services\CodigoBloqueoService;
+use App\Support\CodigoCorrelativo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -264,7 +265,6 @@ class CelularVentaController extends Controller
 
     private function siguienteCodigoVenta(): string
     {
-        $ultimo = CelularVenta::orderByDesc('id')->value('id') ?? 0;
-        return 'CEL-' . str_pad((string) ($ultimo + 1), 3, '0', STR_PAD_LEFT);
+        return CodigoCorrelativo::siguiente(CelularVenta::class, 'codigo', 'CEL-', 3);
     }
 }
