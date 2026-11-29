@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\CodigoCorrelativo;
 use Illuminate\Auth\Authenticatable;
 use Illuminate\Contracts\Auth\Authenticatable as AuthenticatableContract;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -68,17 +69,6 @@ class Cliente extends Model implements AuthenticatableContract
      */
     public static function siguienteCodigo(): string
     {
-        $mayorCodigo = static::query()
-            ->where('code', 'like', 'CLI-%')
-            ->pluck('code')
-            ->map(fn (string $c) => (int) preg_replace('/\D+/', '', $c))
-            ->max() ?? 0;
-        $numero = max($mayorCodigo, (int) (static::max('id') ?? 0)) + 1;
-
-        do {
-            $codigo = 'CLI-'.str_pad((string) $numero++, 3, '0', STR_PAD_LEFT);
-        } while (static::where('code', $codigo)->exists());
-
-        return $codigo;
+        return CodigoCorrelativo::siguiente(static::class, 'code', 'CLI-', 3);
     }
 }
