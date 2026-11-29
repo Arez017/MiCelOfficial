@@ -3,9 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\HistorialReparacion;
+use App\Support\FotosPublicas;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 class HistorialReparacionController extends Controller
 {
@@ -76,7 +77,7 @@ class HistorialReparacionController extends Controller
             if (! $okMime && ! $okExt) {
                 continue;
             }
-            $paths[] = $file->store('historial', 'public');
+            $paths[] = FotosPublicas::guardar($file, 'historial');
         }
 
         $paths = array_values(array_unique($paths));
@@ -115,7 +116,7 @@ class HistorialReparacionController extends Controller
         }
 
         $urls = array_values(array_filter(array_map(
-            fn ($p) => $p ? asset('storage/'.ltrim($p, '/')) : null,
+            fn ($p) => FotosPublicas::url($p),
             $fotos
         )));
 
@@ -124,7 +125,7 @@ class HistorialReparacionController extends Controller
             'equipo' => $h->equipo,
             'descripcion' => $h->descripcion,
             'foto_path' => $h->foto_path,
-            'foto_url' => $h->foto_path ? asset('storage/'.ltrim($h->foto_path, '/')) : null,
+            'foto_url' => FotosPublicas::url($h->foto_path),
             'fotos' => $fotos,
             'fotos_url' => $urls,
             'qr_data' => $h->qr_data,

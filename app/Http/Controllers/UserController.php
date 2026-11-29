@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\FotosPublicas;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
@@ -167,7 +168,7 @@ class UserController extends Controller
             'active' => $u->active,
             'telefono' => $u->telefono,
             'foto_path' => $u->foto_path,
-            'foto_url' => $u->foto_path ? asset('storage/'.$u->foto_path) : null,
+            'foto_url' => FotosPublicas::url($u->foto_path),
         ];
     }
 }
