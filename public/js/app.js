@@ -1122,7 +1122,8 @@ function initials(name) {
     .toUpperCase();
 }
 function fmtMonto(v) {
-  return parseFloat(v || 0).toLocaleString('es-BO', { minimumFractionDigits: 0 });
+  // Máximo 2 decimales: con 3, «199,394» se leía como ciento noventa y nueve mil
+  return parseFloat(v || 0).toLocaleString('es-BO', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 }
 
 /** Solo Admin / Super Admin pueden modificar stock */
