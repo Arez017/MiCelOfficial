@@ -45,7 +45,13 @@ class RespuestasTaller
                 ? 'El horario exacto te lo confirman en la sucursal'
                 : "Atendemos {$n['horario']}";
 
-            return "{$horario}. Estamos en {$n['zona']}. Para cualquier consulta: {$n['contacto']}.";
+            $sucursales = collect($n['sucursales'] ?? [])
+                ->map(fn (array $s) => "📍 {$s['nombre']}: {$s['direccion']}\n{$s['maps']}")
+                ->implode("\n");
+
+            return $sucursales === ''
+                ? "{$horario}. Estamos en {$n['zona']}. Para cualquier consulta: {$n['contacto']}."
+                : "{$horario}. Estamos en {$n['zona']}:\n{$sucursales}\nPara cualquier consulta: {$n['contacto']}.";
         }
 
         if (preg_match('/\b(que llevo|llevar|documentos|requisitos)\b/u', $t)) {

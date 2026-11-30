@@ -36,10 +36,30 @@ return [
         'nombre' => 'MiCEL',
         'descripcion' => 'taller de servicio técnico y venta de celulares',
         'zona' => 'El Alto, Bolivia',
-        // EDITA: pon el horario real (ej. 'Lunes a sábado de 9:00 a 19:00'). Mientras diga
-        // "consultar", el asistente no inventa horarios y manda a preguntar al local.
-        'horario' => 'consultar en la sucursal',
-        'contacto' => 'WhatsApp del taller o directamente en la sucursal',
+        // Mientras diga "consultar", el asistente no inventa horarios y manda a preguntar.
+        'horario' => 'de lunes a viernes de 09:00 a 20:30, sábados de 10:30 a 19:45, y domingos y feriados de 11:00 a 17:15',
+        'contacto' => 'celular y WhatsApp 69129789 (para las dos sucursales)',
+        // Lo que el asistente le dice al cliente cuando pregunta dónde quedan.
+        // 'sistema' = nombre de la sucursal en el sistema, para decirle dónde
+        // está SU equipo. 'horario' en 'consultar' = no inventa horarios.
+        'sucursales' => [
+            [
+                'nombre' => 'Sucursal Matriz',
+                'sistema' => 'Upea',
+                'direccion' => 'Calle Esteban Arce, entre Santa Lucía y José de Sucre, El Alto (a una cuadra de la UPEA)',
+                'referencia' => 'paralela a la Universidad Pública de El Alto (UPEA)',
+                'maps' => 'https://maps.app.goo.gl/fK21Cz9eZ6vZPug5A',
+                'horario' => 'de lunes a viernes de 09:00 a 20:30, sábados de 10:30 a 19:45, y domingos y feriados de 11:00 a 17:15',
+            ],
+            [
+                'nombre' => 'Segunda sucursal',
+                'sistema' => 'KevSolutions',
+                'direccion' => 'Av. Juan Pablo II, Galería Virgen de Copacabana, primer piso, El Alto',
+                'referencia' => 'frente al edificio emblemático de la UPEA',
+                'maps' => 'https://maps.app.goo.gl/i65R3K5iEWVBwrVb9',
+                'horario' => 'de lunes a viernes de 09:00 a 20:30, sábados de 10:30 a 19:45, y domingos y feriados de 11:00 a 17:15',
+            ],
+        ],
         'garantias' => [
             'Cambio de pantalla: 3 meses',
             'Cambio de batería: 6 meses',
