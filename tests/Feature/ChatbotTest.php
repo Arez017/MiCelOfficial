@@ -2,9 +2,13 @@
 
 use App\Models\ChatbotMensaje;
 use App\Models\Cliente;
+use App\Models\ServiceOrder;
+use App\Models\Sucursal;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Laravel\Sanctum\Sanctum;
 
 uses(RefreshDatabase::class);
@@ -155,8 +159,8 @@ it('no manda reasoning_effort si está vacío (proveedores que no lo aceptan)', 
 
 it('si la IA tarda demasiado, orienta al cliente con su falla y lo anota en una línea del log', function () {
     config(['chatbot.ia.api_key' => 'clave-de-prueba', 'chatbot.ia.base_url' => 'https://ia.test/v1']);
-    Http::fake(fn () => throw new \Illuminate\Http\Client\ConnectionException('cURL error 28: Operation timed out after 18009 milliseconds'));
-    \Illuminate\Support\Facades\Log::spy();
+    Http::fake(fn () => throw new ConnectionException('cURL error 28: Operation timed out after 18009 milliseconds'));
+    Log::spy();
     clienteChat();
 
     $this->postJson('/api/cliente/chat', ['message' => 'tengo problemas con un redmi 9A, se vuelve loca la pantalla'])
@@ -164,7 +168,7 @@ it('si la IA tarda demasiado, orienta al cliente con su falla y lo anota en una 
         ->assertJsonPath('source', 'micel')
         ->assertJsonPath('reply', fn ($r) => str_contains($r, 'conviene que lo revise un técnico') && str_contains($r, 'Ana'));
 
-    \Illuminate\Support\Facades\Log::shouldHaveReceived('warning')
+    Log::shouldHaveReceived('warning')
         ->withArgs(fn ($msg) => str_contains($msg, 'la IA no respondió a tiempo'))->once();
 });
 
@@ -179,4 +183,39 @@ it('por defecto le pide a la IA razonamiento bajo para que responda rápido', fu
     }
 
     expect($config['ia']['reasoning_effort'])->toBe('low');
+});
+
+it('sin IA, si preguntan dónde quedan, da las dos sucursales con su link y el celular', function () {
+    config(['chatbot.ia.api_key' => null]);
+    clienteChat();
+
+    $respuesta = $this->postJson('/api/cliente/chat', ['message' => 'donde quedan?'])->assertOk()->json('reply');
+
+    expect($respuesta)->toContain('Calle Esteban Arce')
+        ->toContain('Galería Virgen de Copacabana')
+        ->toContain('https://maps.app.goo.gl/fK21Cz9eZ6vZPug5A')
+        ->toContain('https://maps.app.goo.gl/i65R3K5iEWVBwrVb9')
+        ->toContain('69129789');
+});
+
+it('la IA recibe las direcciones, el link de Maps y la sucursal de cada orden del cliente', function () {
+    iaResponde('Estamos a una cuadra de la UPEA 📍');
+    $cliente = clienteChat();
+    $sucursal = Sucursal::create(['nombre' => 'Upea']);
+    ServiceOrder::create([
+        'code' => '#OS-0099', 'client' => 'Ana Quispe', 'cliente_id' => $cliente->id, 'device' => 'Redmi 9A',
+        'service' => 'Cambio de pantalla', 'status' => 'listo', 'monto' => 150, 'sucursal_id' => $sucursal->id,
+    ]);
+
+    $this->postJson('/api/cliente/chat', ['message' => 'donde recojo mi celular?'])->assertOk();
+
+    Http::assertSent(function ($req) {
+        $system = $req['messages'][0]['content'];
+
+        return str_contains($system, 'Calle Esteban Arce')
+            && str_contains($system, 'https://maps.app.goo.gl/i65R3K5iEWVBwrVb9')
+            && str_contains($system, 'celular 69129789')
+            && str_contains($system, '#OS-0099: Redmi 9A, Cambio de pantalla')
+            && str_contains($system, 'sucursal Upea');
+    });
 });
