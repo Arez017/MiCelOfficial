@@ -214,7 +214,8 @@ it('la IA recibe las direcciones, el link de Maps y la sucursal de cada orden de
 
         return str_contains($system, 'Calle Esteban Arce')
             && str_contains($system, 'https://maps.app.goo.gl/i65R3K5iEWVBwrVb9')
-            && str_contains($system, 'celular 69129789')
+            && str_contains($system, 'WhatsApp 69129789')
+            && str_contains($system, 'Sucursal Matriz (en el sistema figura como «Upea»)')
             && str_contains($system, '#OS-0099: Redmi 9A, Cambio de pantalla')
             && str_contains($system, 'sucursal Upea');
     });
